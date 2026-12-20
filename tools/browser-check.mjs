@@ -147,6 +147,28 @@ try {
   ok('the panel shows the final score', over.final === String(over.score), `${over.final} vs ${over.score}`);
   await page.screenshot({ path: path.join(SHOT_DIR, '3-game-over.png') });
 
+  /* ---------------- the panels are keyboard-operable ---------------- */
+  // Enter/Space are how a keyboard user activates a panel. They must reach the focused button
+  // rather than being swallowed as "fire" - the bug this check exists to keep fixed.
+  const focusId = await page.evaluate(() => document.activeElement && document.activeElement.id);
+  ok('the panel focuses its primary button', focusId === 'btn-restart', String(focusId));
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.__INVADERS__.phase() === 'playing', null, { timeout: 3000 });
+  ok('Enter at game over restarts the game', true);
+
+  await page.evaluate(() => {
+    const A = window.__INVADERS__;
+    A.state.lives = 1;
+    A.state.player.invuln = 0;
+    A.state.player.alive = true;
+    A.state.bombs.push({ x: A.state.player.x + 18, y: 524, vy: 0 });
+    for (let i = 0; i < 200 && A.phase() === 'playing'; i++) A.tick(8);
+    document.getElementById('btn-restart').focus();
+  });
+  await page.keyboard.press(' ');
+  await page.waitForFunction(() => window.__INVADERS__.phase() === 'playing', null, { timeout: 3000 });
+  ok('Space at game over restarts the game', true);
+
   await page.keyboard.press('r');
   await page.waitForFunction(() => window.__INVADERS__.phase() === 'playing', null, { timeout: 3000 });
   const reset = await page.evaluate(() => ({
@@ -166,7 +188,10 @@ try {
     visible: getComputedStyle(document.getElementById('paused')).display !== 'none',
   }));
   ok('P pauses and shows the pause panel', paused.phase === 'paused' && paused.visible, JSON.stringify(paused));
-  await page.keyboard.press('p');
+  const resumeFocus = await page.evaluate(() => document.activeElement && document.activeElement.id);
+  await page.keyboard.press(' ');
+  await page.waitForFunction(() => window.__INVADERS__.phase() === 'playing', null, { timeout: 3000 });
+  ok('Space resumes from the pause panel', resumeFocus === 'btn-resume', String(resumeFocus));
 
   ok('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
   ok('no console errors', consoleErrors.length === 0, consoleErrors.join(' | '));

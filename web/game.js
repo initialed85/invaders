@@ -772,7 +772,7 @@
       if (el['over-reason']) el['over-reason'].textContent = S.overReason ? `(${S.overReason})` : '';
     }
     el[which] && el[which].classList.add('show');
-    // Focus the primary button so Enter/Space restarts instead of scrolling.
+    // Focus the primary button so Enter/Space activate it natively instead of scrolling the page.
     const btn = which === 'menu' ? el['btn-start'] : which === 'over' ? el['btn-restart'] : el['btn-resume'];
     if (btn && document.activeElement !== btn) btn.focus({ preventScroll: true });
   }
@@ -862,7 +862,8 @@
     const k = (e.key || '').toLowerCase();
     if (k === 'arrowleft' || k === 'a') return 'left';
     if (k === 'arrowright' || k === 'd') return 'right';
-    if (k === ' ' || k === 'spacebar' || k === 'arrowup' || k === 'w' || k === 'enter') return 'fire';
+    // Enter is deliberately absent: on a panel it belongs to the focused button (see keydown).
+    if (k === ' ' || k === 'spacebar' || k === 'arrowup' || k === 'w') return 'fire';
     return null;
   }
 
@@ -882,21 +883,41 @@
     else if (S.phase === 'paused') togglePause(false);
   }
 
+  /** Is the keyboard sitting on a panel button? Those own Enter/Space natively. */
+  function onPanelButton(e) {
+    const t = e.target;
+    return !!(t && typeof t.closest === 'function' && t.closest('button'));
+  }
+
   window.addEventListener('keydown', (e) => {
-    const name = keyName(e);
-    if (name || e.key === ' ' || e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault();
     unlockAudio();
+    const k = (e.key || '').toLowerCase();
+    const activating = k === 'enter' || k === ' ' || k === 'spacebar';
+
+    // Enter/Space are the standard activation keys. Swallowing them here broke every panel for
+    // keyboard users (and made the "focus the primary button" comment a lie), so while a panel
+    // is up the browser keeps them: a focused button activates itself, and with nothing focused
+    // they start or resume anyway.
+    if (activating && S.phase !== 'playing') {
+      if (onPanelButton(e)) return;
+      e.preventDefault();
+      primaryAction();
+      return;
+    }
+
+    const name = keyName(e);
     if (name) {
+      // Space must not scroll the page while playing; the arrows never should.
+      if (name !== 'fire' || S.phase === 'playing') e.preventDefault();
       held.add(name);
       if (name === 'fire') pressFire();
       applyInput();
       return;
     }
-    const k = (e.key || '').toLowerCase();
-    if (k === 'p' || k === 'escape') { togglePause(S.phase === 'playing'); return; }
+
+    if (k === 'p' || k === 'escape') { e.preventDefault(); togglePause(S.phase === 'playing'); return; }
     if (k === 'm') { setMuted(!S.muted); return; }
     if (k === 'r') { startGame(); return; }
-    if (k === 'enter' && S.phase !== 'playing') primaryAction();
   });
 
   window.addEventListener('keyup', (e) => {

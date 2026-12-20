@@ -20,7 +20,7 @@ function ok(name, cond, detail) {
   }
 }
 
-const { api, S, els, store, panelShown, fire, fireEl, K, P } = load();
+const { api, S, els, store, log, panelShown, fire, fireEl, K, P } = load();
 
 /* ---------- 1. boot ---------- */
 
@@ -49,6 +49,29 @@ ok('menu panel is showing', panelShown('menu'));
 ok('wave 1 has a full swarm', S.swarm.alive === S.invaders.length && S.swarm.alive > 0, `${S.swarm.alive}`);
 ok('HUD shows score 0', els.get('score').textContent === '0', els.get('score').textContent);
 ok('HUD draws one pip per life', els.get('lives').children.length === 3, `${els.get('lives').children.length}`);
+
+/* ---------- 1b. the panels are keyboard-operable ---------- */
+// Enter/Space are the standard activation keys. With nothing focused they start or resume; with
+// a panel button focused the browser activates it natively, so the game must leave them alone.
+let prevented = false;
+const keyOn = (key, target) =>
+  fire('keydown', { ...K(key), preventDefault: () => { prevented = true; }, target });
+
+keyOn('Enter');
+ok('Enter starts from the menu', api.phase() === 'playing', api.phase());
+fire('keydown', K('p'));
+ok('P pauses for the panel test', api.phase() === 'paused', api.phase());
+
+prevented = false;
+const btnTarget = { closest: (sel) => (sel.includes('button') ? btnTarget : null) };
+keyOn(' ', btnTarget);
+ok(
+  'Space on a focused button is left to the browser',
+  api.phase() === 'paused' && !prevented,
+  `${api.phase()} prevented=${prevented}`,
+);
+fireEl('btn-resume', 'click'); // what the browser does with an unswallowed Enter/Space
+ok('native button activation resumes play', api.phase() === 'playing', api.phase());
 
 /* ---------- 2. start ---------- */
 api.start();
@@ -231,7 +254,7 @@ ok('score grows over a soak', S.score > 0, `${S.score}`);
 const bestEver = Math.max(S.best, ...scoresAtGameOver);
 ok('best score covers every finished run', S.best >= bestEver && bestEver > 0, `best ${S.best} runs ${scoresAtGameOver.join(',')}`);
 ok('best score is persisted for the next visit', Number(store['invaders-best']) >= bestEver, `store ${store['invaders-best']}`);
-ok('no stray exceptions leaked into the log', !console.__errored);
+ok('no stray exceptions leaked into the log', log.errors.length === 0, log.errors.join(' | '));
 
 console.log(failures === 0 ? '\nsmoke: PASS' : `\nsmoke: ${failures} FAILURE(S)`);
 process.exit(failures === 0 ? 0 : 1);

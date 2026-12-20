@@ -3,7 +3,8 @@
 A Space Invaders-style game that runs in the browser. One static page, no build
 step, no dependencies, no backend, no tracking, no third-party requests.
 
-Served at <https://invaders.dev.initialed85.cc>.
+Not deployed yet - <https://invaders.dev.initialed85.cc> is the target URL once the CI and
+deploy tickets land (see Deployment at the bottom).
 
 ## Play
 
@@ -17,6 +18,9 @@ Open the page and press <kbd>START</kbd>.
 | <kbd>M</kbd> | mute |
 | <kbd>R</kbd> | restart |
 | drag | touch: slide to move, tap to fire (on-screen buttons appear on touch devices) |
+
+<kbd>ENTER</kbd> and <kbd>SPACE</kbd> also start and resume from the menu, pause and game-over
+screens - the focused button takes them, so the panels work without a mouse.
 
 Hold the line. Three rows of invaders are worth 30 / 20 / 10 points, the
 mystery ship that crosses the top is worth 50-300, and the four bunkers soak up

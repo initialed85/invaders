@@ -98,6 +98,16 @@ export function load(opts = {}) {
   };
 
   const store = { ...(opts.store || {}) };
+  // The game gets its own console so a test can prove it did not log an error. Handing it the
+  // real console would make that assertion vacuous - nothing could ever set the flag.
+  const log = { errors: [], warns: [] };
+  const sandboxConsole = {
+    log: () => {},
+    info: () => {},
+    debug: () => {},
+    warn: (...a) => log.warns.push(a.map(String).join(' ')),
+    error: (...a) => log.errors.push(a.map(String).join(' ')),
+  };
   const sandbox = {
     window: windowStub,
     document: documentStub,
@@ -110,7 +120,7 @@ export function load(opts = {}) {
     performance: { now: () => Date.now() },
     // rAF is a no-op on purpose: the test owns the clock via api.tick().
     requestAnimationFrame: () => 0,
-    console,
+    console: sandboxConsole,
     Math,
     Date,
     JSON,
@@ -132,6 +142,7 @@ export function load(opts = {}) {
     handlers,
     els,
     store,
+    log,
     fire: (type, ev) => (handlers[type] || []).forEach((f) => f(ev)),
     /** Dispatch an event to one element's own listeners (the canvas, a button). */
     fireEl: (id, type, ev) => els.get(id)?.dispatch(type, ev),
