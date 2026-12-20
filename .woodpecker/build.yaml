@@ -1,0 +1,53 @@
+# Build and publish invaders (home-dev, namespace `invaders`).
+#
+# Build-and-push only: there is no deploy step here on purpose. The home-ops app for this
+# service pins `:latest` with `imagePullPolicy: Always`, so a publish is not a rollout — the
+# deploy ticket rolls the pods by hand. A `wp-kustomize-deploy` step would also need
+# clusters/dev/applications/invaders/ to exist, and stamping into a missing path fails for a
+# reason that has nothing to do with this code.
+#
+# The build runs on beefcake-ci-1's *own* dockerd (`DOCKER_HOST=tcp://docker-beefcake-ci-1:2375`):
+# a step is a pod, so it has no docker socket of its own. Measured 2026-12-20, beefcake-ci-1
+# (192.168.1.213) is the only CI node with a responding daemon — the other three endpoints
+# (ci-2, ocnus-ci-1, ocnus-ci-2) advertise a Service that nothing answers on 2375, and both
+# the host and an in-cluster pod see the same thing. So this pin is load-bearing, not a cache
+# preference: the first three pipelines on this repo would die on that line, not on any code.
+#
+# Credentials are native Kubernetes Secrets in the `woodpecker` namespace, mapped to env below
+# (`WOODPECKER_BACKEND_K8S_ALLOW_NATIVE_SECRETS=true` on the agent):
+#   - `dockerhub`  Docker Hub user + PAT, push target. Nothing secret is in this file or the tree.
+#
+# Tags: `:$CI_COMMIT_SHA` (immutable, what a manifest should pin) and `:latest` (what the app pulls).
+steps:
+  - name: build-and-push
+    image: docker.io/library/docker:cli
+    privileged: true
+    environment:
+      DOCKER_HOST: tcp://docker-beefcake-ci-1:2375
+      IMAGE: docker.io/initialed85/invaders
+    backend_options:
+      kubernetes:
+        secrets:
+          - name: dockerhub
+            key: username
+            target:
+              env: DOCKERHUB_USER
+          - name: dockerhub
+            key: token
+            target:
+              env: DOCKERHUB_TOKEN
+    commands:
+      - docker info --format 'daemon={{.Name}} root={{.DockerRootDir}}'
+      - echo "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USER" --password-stdin
+      - docker build --pull --progress=plain --platform=linux/amd64 -t "$IMAGE:$CI_COMMIT_SHA" -t "$IMAGE:latest" .
+      - docker push "$IMAGE:$CI_COMMIT_SHA"
+      - docker push "$IMAGE:latest"
+      - docker inspect --format 'digest={{.RepoDigests}}' "$IMAGE:$CI_COMMIT_SHA"
+      - docker system df
+
+when:
+  # This repo's default branch is master (GitHub: default_branch=master). Gating on `main` —
+  # the spelling several of the newer repos here use — would mean CI silently never runs,
+  # which is the same class of bug as a check that can never fail.
+  - event: push
+    branch: master
