@@ -1,0 +1,216 @@
+/* INVADERS - one stylesheet, no images, no web fonts, no CDN.
+   The play field is a fixed 800x600 canvas letterboxed into the viewport; the HUD and
+   panels are DOM so text stays crisp at any size and the game loop never touches layout. */
+
+:root {
+  --bg: #05060a;
+  --ink: #d7f5e3;
+  --dim: #6f8a7d;
+  --line: #1b3a2b;
+  --green: #41ff8f;
+  --amber: #ffd166;
+  --red: #ff5d73;
+  --panel: rgba(5, 10, 8, 0.92);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  overflow: hidden;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+#stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  /* Keep the centred field clear of the thumb buttons instead of hoping the sizes work out. */
+  padding-bottom: var(--touch-h, 0px);
+  box-sizing: border-box;
+}
+
+/* The canvas is scaled with CSS only - the backing store stays 800x600 so the game's
+   coordinates never change between a phone and a 4K monitor. On touch devices the field is
+   raised clear of the thumb controls (--touch-h) so the buttons never cover the ship row. */
+#game {
+  display: block;
+  width: min(100vw, calc((100vh - var(--touch-h, 0px)) * 4 / 3));
+  height: min(calc(100vh - var(--touch-h, 0px)), calc(100vw * 3 / 4));
+  max-width: 100%;
+  max-height: 100%;
+  image-rendering: pixelated;
+  touch-action: none;
+}
+
+/* Set from JS whenever the thumb buttons are actually on screen. */
+body.touch-ui { --touch-h: 104px; }
+
+/* ---------------- HUD ---------------- */
+
+#hud {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100vw, calc((100vh - var(--touch-h, 0px)) * 4 / 3));
+  padding: max(8px, env(safe-area-inset-top)) 14px 6px;
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: baseline;
+  pointer-events: none;
+  text-shadow: 0 0 12px rgba(65, 255, 143, 0.35);
+}
+
+.hud-block { display: flex; flex-direction: column; gap: 1px; min-width: 62px; }
+.hud-mid { align-items: center; }
+.hud-block:last-child { align-items: flex-end; }
+
+.hud-label { font-size: 10px; letter-spacing: 0.18em; color: var(--dim); }
+.hud-value { font-size: clamp(15px, 3.4vw, 22px); font-weight: 700; color: var(--green); }
+
+.hud-lives { display: flex; gap: 5px; align-items: center; height: 22px; }
+.hud-lives i {
+  width: 13px;
+  height: 13px;
+  background: var(--green);
+  clip-path: polygon(50% 0, 100% 100%, 50% 78%, 0 100%);
+  display: block;
+}
+
+/* ---------------- Panels ---------------- */
+
+.panel {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  /* Opaque enough that the swarm marching behind cannot compete with the words on top of it. */
+  background: radial-gradient(120% 90% at 50% 40%, rgba(4, 14, 9, 0.96), rgba(2, 4, 3, 0.99));
+}
+.panel.show { display: flex; }
+
+.logo {
+  margin: 0;
+  font-size: clamp(30px, 9vw, 68px);
+  letter-spacing: 0.14em;
+  color: var(--green);
+  text-shadow: 0 0 24px rgba(65, 255, 143, 0.5);
+}
+.logo span { color: var(--amber); }
+
+.dead {
+  margin: 0;
+  font-size: clamp(26px, 7vw, 52px);
+  letter-spacing: 0.12em;
+  color: var(--red);
+  text-shadow: 0 0 24px rgba(255, 93, 115, 0.45);
+}
+
+.tag { margin: 0; color: var(--dim); font-size: clamp(12px, 2.6vw, 15px); }
+
+.keys {
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 6px 24px;
+  max-width: 560px;
+  font-size: 13px;
+}
+/* One key combo on the left, what it does on the right - never two flex children fighting. */
+.keys li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.keys .k { white-space: nowrap; }
+.keys b { color: var(--amber); font-weight: 700; }
+.keys li > span:last-child { color: var(--dim); text-align: right; }
+
+.fine { margin: 0; color: var(--dim); font-size: 12px; max-width: 46ch; }
+.fine b { color: var(--amber); }
+
+.result {
+  margin: 0;
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  align-items: baseline;
+  font-size: 14px;
+  color: var(--dim);
+}
+.result b { color: var(--ink); font-size: 20px; }
+
+.cta {
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #04150c;
+  background: var(--green);
+  border: 0;
+  border-radius: 3px;
+  padding: 12px 30px;
+  cursor: pointer;
+  box-shadow: 0 0 26px rgba(65, 255, 143, 0.35);
+}
+.cta:active { transform: translateY(1px); }
+.cta:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+
+/* ---------------- Touch controls ---------------- */
+
+#touch {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: none;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 0 14px calc(14px + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+#touch.on { display: flex; }
+
+.tbtn {
+  pointer-events: auto;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgba(12, 30, 20, 0.7);
+  color: var(--green);
+  font-size: 26px;
+  line-height: 1;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+  user-select: none;
+}
+.tbtn:active, .tbtn.held { background: rgba(65, 255, 143, 0.28); }
+.tbtn-fire { width: 92px; height: 92px; color: var(--amber); border-color: #3d3320; }
+
+.noscript { position: absolute; inset: auto 0 40% 0; text-align: center; color: var(--red); }
+
+/* Short landscape phones: keep the field, shrink the chrome. */
+@media (max-height: 460px) {
+  .keys { display: none; }
+  .panel { gap: 8px; }
+  #touch .tbtn { width: 60px; height: 60px; }
+  #touch .tbtn-fire { width: 72px; height: 72px; }
+  body.touch-ui { --touch-h: 84px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta:active { transform: none; }
+}

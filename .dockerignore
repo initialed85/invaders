@@ -1,0 +1,11 @@
+# The image only needs nginx.conf and web/ - keep the build context small.
+.git
+.github
+.pi
+shots
+tools
+README.md
+node_modules
+*.log
+Dockerfile
+.dockerignore
